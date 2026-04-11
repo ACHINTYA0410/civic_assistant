@@ -91,6 +91,7 @@ app = FastAPI(
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
+@app.get("/health", tags=["System"])
 @app.get("/api/health", tags=["System"])
 def health_check():
     """Health check endpoint. Verified working at /api/health."""
@@ -101,6 +102,7 @@ def health_check():
     }
 
 
+@app.post("/recommend", response_model=RecommendationResponse, tags=["Schemes"])
 @app.post("/api/recommend", response_model=RecommendationResponse, tags=["Schemes"])
 def recommend(user: UserProfile) -> RecommendationResponse:
     """
@@ -114,4 +116,5 @@ def recommend(user: UserProfile) -> RecommendationResponse:
     except Exception as e:
         logger.exception(f"Recommendation failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
 
