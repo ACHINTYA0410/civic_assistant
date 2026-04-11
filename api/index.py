@@ -1,12 +1,18 @@
-"""
-app.py – FastAPI entry point. Groq FREE tier LLM by default.
-"""
+import sys, os
+from pathlib import Path
 
-import logging, os
+# Vercel Path Fix: Ensure the current directory (api/) is in the Python path
+current_dir = Path(__file__).parent.absolute()
+if str(current_dir) not in sys.path:
+    sys.path.append(str(current_dir))
+
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+
+load_dotenv()
 
 from models.schemas import UserProfile, RecommendationResponse
 from agents.planner   import PlannerAgent
@@ -15,7 +21,6 @@ from agents.advisor   import AdvisorAgent
 from config.settings  import (LLM_PROVIDER, GROQ_API_KEY, GROQ_MODEL,
                                NVIDIA_MODEL, NVIDIA_API_KEY, OPENAI_MODEL)
 
-load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s")
 logger = logging.getLogger(__name__)
 
