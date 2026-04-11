@@ -64,44 +64,54 @@ def _build_llm():
         return None
 
 
-agents: dict = {}
+# Global agents cache
+_agents_cache: dict = {}
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    llm = _build_llm()
-    agents["planner"]   = PlannerAgent(llm=llm)
-    agents["retriever"] = RetrieverAgent(llm=llm)
-    agents["advisor"]   = AdvisorAgent(llm=llm)
-    logger.info("All agents initialised and ready.")
-    yield
-    agents.clear()
+def get_agents():
+    """Lazy-load agents to avoid startup overhead on serverless platforms."""
+    if not _agents_cache:
+        try:
+            llm = _build_llm()
+            _agents_cache["planner"]   = PlannerAgent(llm=llm)
+            _agents_cache["retriever"] = RetrieverAgent(llm=llm)
+            _agents_cache["advisor"]   = AdvisorAgent(llm=llm)
+            logger.info("Agents initialized successfully.")
+        except Exception as e:
+            logger.error(f"Failed to initialize agents: {e}")
+            raise HTTPException(status_code=500, detail="AI System Initialization Failed")
+    return _agents_cache
 
 
 app = FastAPI(
     title="AI Civic Assistant",
     description="Multi-agent system for Indian government scheme recommendations.",
-    version="1.0.0",
-    lifespan=lifespan,
+    version="1.1.0",
 )
+
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
-@app.get("/health", tags=["System"])
+@app.get("/api/health", tags=["System"])
 def health_check():
-    return {"status": "ok", "llm_provider": LLM_PROVIDER}
+    """Health check endpoint. Verified working at /api/health."""
+    return {
+        "status": "ok", 
+        "llm_provider": LLM_PROVIDER,
+        "env": "production" if os.getenv("VERCEL") else "development"
+    }
 
 
-@app.post("/recommend", response_model=RecommendationResponse, tags=["Schemes"])
+@app.post("/api/recommend", response_model=RecommendationResponse, tags=["Schemes"])
 def recommend(user: UserProfile) -> RecommendationResponse:
     """
-    Pipeline: Planner → Retriever → Advisor
-
-    Minimal body: `{ "age": 22, "income": 250000, "category": "student" }`
+    Main recommendation pipeline.
     """
     try:
+        agents = get_agents()
         profile   = agents["planner"].plan(user)
         retrieval = agents["retriever"].retrieve(profile)
         return      agents["advisor"].advise(profile, retrieval)
     except Exception as e:
-        logger.exception(e)
+        logger.exception(f"Recommendation failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
